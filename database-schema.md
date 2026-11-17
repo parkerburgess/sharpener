@@ -112,6 +112,7 @@ CREATE TABLE [sharpener].Result (
     TextResponse        NVARCHAR(MAX)   NULL,
     AnswerOptionId      INT             NULL,
     GradedResponse      BIT             NULL,
+    IsSkipped           BIT             NOT NULL CONSTRAINT DF_Result_IsSkipped DEFAULT 0,
     CONSTRAINT PK_Result PRIMARY KEY (ResultId),
     CONSTRAINT FK_Result_Exam FOREIGN KEY (ExamId)
         REFERENCES [sharpener].Exam (ExamId),
@@ -124,8 +125,8 @@ CREATE TABLE [sharpener].Result (
     CONSTRAINT UQ_Result_ExamQuestion UNIQUE (ExamId, QuestionId),
     CONSTRAINT CHK_Result_Response CHECK (
         (TextResponse IS NULL AND AnswerOptionId IS NULL AND GradedResponse IS NULL)
-        OR (TextResponse IS NOT NULL AND AnswerOptionId IS NULL AND GradedResponse IS NOT NULL)
-        OR (TextResponse IS NULL AND AnswerOptionId IS NOT NULL AND GradedResponse IS NULL)
+        OR (IsSkipped = 0 AND TextResponse IS NOT NULL AND AnswerOptionId IS NULL AND GradedResponse IS NOT NULL)
+        OR (IsSkipped = 0 AND TextResponse IS NULL AND AnswerOptionId IS NOT NULL AND GradedResponse IS NULL)
     )
 );
 

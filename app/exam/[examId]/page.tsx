@@ -2,97 +2,116 @@
 
 import { useEffect, useState } from "react";
 import { useRouter, useParams } from "next/navigation";
-import QuestionDisplay from "@/components/QuestionDisplay";
-import type { ExamQuestionView } from "@/lib/dal/types";
+import ExamQuestion from "@/components/ExamQuestion";
+import type { AnswerResult, AnswerSubmission, ExamQuestionView } from "@/lib/dal/types";
+import { errorMessage, fetchJson, isAbortError, jsonBody } from "@/lib/fetch-json";
+import { isOpenQuestion } from "@/lib/question-outcome";
+
+type ExamState =
+  | { status: "loading" }
+  | { status: "error"; message: string }
+  | { status: "ready"; questions: ExamQuestionView[] };
 
 export default function ExamPage() {
   const { examId } = useParams<{ examId: string }>();
   const router = useRouter();
-  const [questions, setQuestions] = useState<ExamQuestionView[]>([]);
+  const [examState, setExamState] = useState<ExamState>({ status: "loading" });
   const [currentIndex, setCurrentIndex] = useState(0);
-  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    fetch(`/api/exam/${examId}/questions`)
-      .then(async (r) => {
-        const data = await r.json();
-        if (!r.ok) throw new Error(data.error ?? "Failed to load questions");
-        setQuestions(data);
-        setLoading(false);
-      })
-      .catch((err: unknown) => {
-        console.error(err);
-        setLoading(false);
-      });
-  }, [examId]);
+    const controller = new AbortController();
+
+    // Resumes at the first question with no answer and no skip, so a
+    // refresh never offers a finished question again.
+    async function loadExam() {
+      try {
+        const questions = await fetchJson<ExamQuestionView[]>(
+          `/api/exam/${examId}/questions`,
+          { signal: controller.signal }
+        );
+        const firstOpenIndex = questions.findIndex(isOpenQuestion);
+        if (firstOpenIndex === -1) {
+          router.replace(`/exam/${examId}/results`);
+          return;
+        }
+        setCurrentIndex(firstOpenIndex);
+        setExamState({ status: "ready", questions });
+      } catch (err) {
+        if (isAbortError(err)) return;
+        setExamState({
+          status: "error",
+          message: errorMessage(err, "The exam couldn't be loaded."),
+        });
+      }
+    }
+
+    void loadExam();
+    return () => controller.abort();
+  }, [examId, router]);
 
   async function handleAnswer(
     resultId: number,
-    answer: { answerOptionId: number } | { textResponse: string; gradedResponse: boolean }
-  ) {
-    const res = await fetch(`/api/result/${resultId}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(answer),
-    });
-    return res.json() as Promise<{ isCorrect: boolean }>;
+    answer: AnswerSubmission
+  ): Promise<AnswerResult> {
+    return await fetchJson<AnswerResult>(`/api/result/${resultId}`, jsonBody("PATCH", answer));
   }
 
-  function handleNext() {
-    if (currentIndex >= questions.length - 1) {
+  function advance(questionCount: number) {
+    if (currentIndex >= questionCount - 1) {
       router.push(`/exam/${examId}/results`);
     } else {
-      setCurrentIndex((i) => i + 1);
-    }
-  }
-
-  function handleSkip() {
-    if (currentIndex >= questions.length - 1) {
-      router.push(`/exam/${examId}/results`);
-    } else {
-      setCurrentIndex((i) => i + 1);
+      setCurrentIndex((index) => index + 1);
     }
   }
 
   // #region Tailwind utility consts
-  const screenCenterCls =
-    "min-h-screen bg-surface flex items-center justify-center";
+  const statusMainCls = "flex-1 min-h-0 bg-surface grid place-items-center p-6";
   const loadingTextCls = "text-neutral-400";
-  const emptyTextCls = "text-neutral-500";
-  const mainCls = "min-h-screen bg-surface p-6";
+  const errorTextCls = "text-danger-600";
+  const mainCls = "flex-1 min-h-0 overflow-y-auto bg-surface p-6";
   const questionCardCls = "max-w-2xl mx-auto bg-card rounded-xl shadow p-8";
   // #endregion
 
-  if (loading) {
+  if (examState.status === "loading") {
     return (
-      <main className={screenCenterCls}>
+      <main className={statusMainCls}>
         <p className={loadingTextCls}>Loading exam...</p>
       </main>
     );
   }
 
-  if (questions.length === 0) {
+  if (examState.status === "error") {
     return (
-      <main className={screenCenterCls}>
-        <p className={emptyTextCls}>No questions found for this exam.</p>
+      <main className={statusMainCls}>
+        <p className={errorTextCls}>{examState.message}</p>
       </main>
     );
   }
 
+  const { questions } = examState;
   const current = questions[currentIndex];
+
+  async function handleSkip(resultId: number) {
+    await fetchJson(`/api/result/${resultId}`, jsonBody("PATCH", { kind: "skip" }));
+    advance(questions.length);
+  }
+
+  function handleNext() {
+    advance(questions.length);
+  }
 
   return (
     <main className={mainCls}>
       <div className={questionCardCls}>
-        <QuestionDisplay
+        <ExamQuestion
           key={current.resultId}
           question={current}
+          questionNumber={currentIndex + 1}
           totalCount={questions.length}
-          mode="exam"
+          isLast={currentIndex === questions.length - 1}
           onAnswer={handleAnswer}
           onSkip={handleSkip}
           onNext={handleNext}
-          isLast={currentIndex === questions.length - 1}
         />
       </div>
     </main>

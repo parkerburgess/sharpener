@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { errorMessage, fetchJson, jsonBody } from "@/lib/fetch-json";
 
 type Props = {
   onImported: () => void;
@@ -125,22 +126,13 @@ async function importQuestionFile(file: File): Promise<ImportStatus> {
   }
 
   try {
-    const res = await fetch("/api/import", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    });
-    const data = (await res.json()) as { imported?: number; error?: string };
-    if (!res.ok) {
-      return {
-        kind: "error",
-        message: `Import failed: ${data.error ?? "unknown error"}`,
-      };
-    }
-    const importedCount = data.imported ?? 0;
-    const noun = importedCount === 1 ? "question" : "questions";
-    return { kind: "success", message: `Imported ${importedCount} ${noun}.` };
-  } catch {
-    return { kind: "error", message: "Import failed. Please try again." };
+    const data = await fetchJson<{ imported: number }>("/api/import", jsonBody("POST", body));
+    const noun = data.imported === 1 ? "question" : "questions";
+    return { kind: "success", message: `Imported ${data.imported} ${noun}.` };
+  } catch (err) {
+    return {
+      kind: "error",
+      message: `Import failed: ${errorMessage(err, "please try again.")}`,
+    };
   }
 }

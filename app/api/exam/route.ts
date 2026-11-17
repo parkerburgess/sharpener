@@ -1,27 +1,26 @@
 import { NextResponse } from "next/server";
-import { dal } from "@/lib/dal";
-import type { CreateExamInput } from "@/lib/dal";
+import { dal, NoQuestionsMatchedError } from "@/lib/dal";
 import { getUserId } from "@parkerburgess/wandering-parker-server";
-import { badRequest } from "@/lib/api-response";
+import { badRequest, serverError } from "@/lib/api-response";
+import { parseCreateExamInput, readJsonBody } from "@/lib/request-parsing";
 
 export async function POST(request: Request) {
-  const body = (await request.json()) as CreateExamInput;
-
-  if (!body.title?.trim() || !body.levelIds?.length || !body.topicIds?.length || !body.questionTypeIds?.length) {
-    return badRequest("Missing required fields");
-  }
-  if (!Number.isInteger(body.questionCount) || body.questionCount < 1) {
-    return badRequest("Question count must be a positive integer");
+  const input = parseCreateExamInput(await readJsonBody(request));
+  if (!input) {
+    return badRequest(
+      "A title, a positive question count, and at least one level, topic and question type are required"
+    );
   }
 
   try {
     const userId = await getUserId();
-    const examId = await dal.createExam(userId, body);
+    const examId = await dal.createExam(userId, input);
     return NextResponse.json({ examId });
   } catch (err) {
-    if (err instanceof Error && err.message === "NO_QUESTIONS_MATCHED") {
-      return badRequest("No questions found matching the selected criteria");
+    if (err instanceof NoQuestionsMatchedError) {
+      return badRequest(err.message);
     }
-    throw err;
+    console.error("[API] POST exam failed", err);
+    return serverError("Failed to create the exam");
   }
 }

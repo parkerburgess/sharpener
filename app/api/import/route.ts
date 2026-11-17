@@ -1,22 +1,19 @@
 import { NextResponse } from "next/server";
-import { dal } from "@/lib/dal";
-import type { ImportQuestion } from "@/lib/dal";
-import { badRequest } from "@/lib/api-response";
+import { dal, ImportValidationError } from "@/lib/dal";
+import { badRequest, serverError } from "@/lib/api-response";
+import { parseImportQuestions } from "@/lib/import-validation";
+import { readJsonBody } from "@/lib/request-parsing";
 
 export async function POST(request: Request) {
-  const body = (await request.json()) as { questions: ImportQuestion[] };
-
-  if (!Array.isArray(body.questions) || body.questions.length === 0) {
-    return badRequest("questions array is required");
-  }
-
   try {
-    await dal.importQuestions(body.questions);
+    const questions = parseImportQuestions(await readJsonBody(request));
+    await dal.importQuestions(questions);
+    return NextResponse.json({ imported: questions.length });
   } catch (err) {
-    if (err instanceof Error) {
-      return badRequest(err.message);
+    if (err instanceof ImportValidationError) {
+      return badRequest(`Nothing was imported. ${err.message}`);
     }
-    throw err;
+    console.error("[API] POST import failed", err);
+    return serverError("Import failed; nothing was imported. Try again.");
   }
-  return NextResponse.json({ imported: body.questions.length });
 }

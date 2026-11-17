@@ -14,6 +14,17 @@ export type CreateExamInput = {
   questionTypeIds: number[];
 };
 
+/*
+ * isCorrect is null until the question is answered or skipped, so an open
+ * question never tells the browser which option is right.
+ */
+export type DisplayOption = {
+  answerOptionId: number;
+  displayKey: string;
+  text: string;
+  isCorrect: boolean | null;
+};
+
 export type ExamQuestionView = {
   resultId: number;
   sortOrder: number;
@@ -22,14 +33,28 @@ export type ExamQuestionView = {
   text: string;
   explanation: string;
   isMultipleChoice: boolean;
-  displayOptions: { answerOptionId: number; displayKey: string; text: string; isCorrect: boolean }[];
+  displayOptions: DisplayOption[];
   answerOptionId: number | null;
   textResponse: string | null;
   gradedResponse: boolean | null;
+  isSkipped: boolean;
 };
 
-export type AnswerMultipleChoiceInput = { answerOptionId: number };
-export type AnswerTextInput = { textResponse: string; gradedResponse: boolean };
+export type AnswerSubmission =
+  | { kind: "multipleChoice"; answerOptionId: number }
+  | { kind: "text"; textResponse: string; gradedResponse: boolean };
+
+// What PATCH /api/result/[resultId] accepts: an answer, or a skip.
+export type AnswerInput = AnswerSubmission | { kind: "skip" };
+
+/*
+ * What the server says after grading an answer. correctAnswerOptionId is
+ * null for text answers, which have no options.
+ */
+export type AnswerResult = {
+  isCorrect: boolean;
+  correctAnswerOptionId: number | null;
+};
 
 export type LevelBreakdown = {
   level: string;
@@ -45,6 +70,8 @@ export type ExamSummary = {
   correctCount: number;
   totalCount: number;
   percentage: number;
+  // One entry per level in the lookup table, in LevelId order. Levels the
+  // exam didn't cover have total 0.
   levelBreakdown: LevelBreakdown[];
 };
 
@@ -62,13 +89,15 @@ export type TopicRating = {
   examCount: number;
 };
 
+export type ImportAnswerOption = { text: string; isCorrectAnswer: boolean };
+
 export type ImportQuestion = {
   topic: string;
   level: string;
   questionType: string;
   text: string;
   explanation: string;
-  answerOptions: { text: string; isCorrectAnswer: boolean }[];
+  answerOptions: ImportAnswerOption[];
 };
 
 /*
@@ -91,9 +120,11 @@ export interface IDataAccess {
   answerQuestion(
     userId: string,
     resultId: number,
-    answer: AnswerMultipleChoiceInput | AnswerTextInput
-  ): Promise<{ isCorrect: boolean }>;
+    answer: AnswerSubmission
+  ): Promise<AnswerResult>;
+  skipQuestion(userId: string, resultId: number): Promise<void>;
   getExams(userId: string, filters: ExamFilters): Promise<ExamSummary[]>;
+  getExam(userId: string, examId: number): Promise<ExamSummary | null>;
   getSkillRatings(userId: string, filters: ExamFilters): Promise<TopicRating[]>;
   importQuestions(questions: ImportQuestion[]): Promise<void>;
   getQuestionCountsByTopic(): Promise<TopicQuestionCounts[]>;

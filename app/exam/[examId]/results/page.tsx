@@ -5,33 +5,48 @@ import { useParams } from "next/navigation";
 import Link from "next/link";
 import ExamResultCard from "@/components/ExamResultCard";
 import type { ExamSummary } from "@/lib/dal/types";
+import { errorMessage, fetchJson, isAbortError } from "@/lib/fetch-json";
+
+type ResultsState =
+  | { status: "loading" }
+  | { status: "error"; message: string }
+  | { status: "ready"; exam: ExamSummary };
 
 export default function ExamResultsPage() {
   const { examId } = useParams<{ examId: string }>();
-  const [exam, setExam] = useState<ExamSummary | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [resultsState, setResultsState] = useState<ResultsState>({ status: "loading" });
 
   useEffect(() => {
-    fetch("/api/exams")
-      .then((r) => r.json())
-      .then((data: ExamSummary[]) => {
-        const found = data.find((e) => e.examId === Number(examId)) ?? null;
-        setExam(found);
-        setLoading(false);
-      });
+    const controller = new AbortController();
+
+    async function loadResults() {
+      try {
+        const exam = await fetchJson<ExamSummary>(`/api/exams/${examId}`, {
+          signal: controller.signal,
+        });
+        setResultsState({ status: "ready", exam });
+      } catch (err) {
+        if (isAbortError(err)) return;
+        setResultsState({
+          status: "error",
+          message: errorMessage(err, "Results couldn't be loaded."),
+        });
+      }
+    }
+
+    void loadResults();
+    return () => controller.abort();
   }, [examId]);
 
   // #region Tailwind utility consts
-  const pageCls =
-    "min-h-screen bg-surface p-6 flex items-center justify-center";
-  const cardCls =
-    "max-w-lg w-full bg-card rounded-xl shadow p-6 flex flex-col gap-6";
+  const pageCls = "flex-1 min-h-0 overflow-y-auto bg-surface p-6 grid place-items-center";
+  const cardCls = "max-w-lg w-full bg-card rounded-xl shadow p-6 grid gap-6";
   const titleCls = "text-3xl font-bold text-neutral-800";
   const loadingTextCls = "text-neutral-400";
-  const notFoundTextCls = "text-neutral-500";
+  const errorTextCls = "text-danger-600";
   const homeLinkCls =
     "text-center bg-primary-fill hover:bg-primary-fill-hover text-primary-foreground " +
-    "font-semibold rounded-lg px-4 py-2 transition";
+    "font-semibold rounded-lg px-4 py-2 transition cursor-pointer";
   // #endregion
 
   return (
@@ -39,13 +54,13 @@ export default function ExamResultsPage() {
       <div className={cardCls}>
         <h1 className={titleCls}>Exam Complete</h1>
 
-        {loading ? (
+        {resultsState.status === "loading" && (
           <p className={loadingTextCls}>Loading results...</p>
-        ) : !exam ? (
-          <p className={notFoundTextCls}>Results not found.</p>
-        ) : (
-          <ExamResultCard exam={exam} />
         )}
+        {resultsState.status === "error" && (
+          <p className={errorTextCls}>{resultsState.message}</p>
+        )}
+        {resultsState.status === "ready" && <ExamResultCard exam={resultsState.exam} />}
 
         <Link href="/" className={homeLinkCls}>
           Back to Home

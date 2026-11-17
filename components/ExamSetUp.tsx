@@ -7,28 +7,13 @@ import type {
   LookupItem,
   TopicQuestionCounts,
 } from "@/lib/dal/types";
-
-type SetUpData = {
-  lookups: Lookups;
-  topicCounts: TopicQuestionCounts[];
-};
-
-async function fetchSetUpData(): Promise<SetUpData> {
-  const [lookupsRes, countsRes] = await Promise.all([
-    fetch("/api/lookups"),
-    fetch("/api/question-counts"),
-  ]);
-  if (!lookupsRes.ok || !countsRes.ok) {
-    throw new Error("Failed to load exam options");
-  }
-  const lookups = (await lookupsRes.json()) as Lookups;
-  const topicCounts = (await countsRes.json()) as TopicQuestionCounts[];
-  return { lookups, topicCounts };
-}
+import { errorMessage, fetchJson, jsonBody } from "@/lib/fetch-json";
+import { fetchLookupsAndCounts } from "@/lib/question-data";
+import type { LookupsAndCounts } from "@/lib/question-data";
 
 export default function ExamSetUp() {
   const router = useRouter();
-  const [setUpData, setSetUpData] = useState<SetUpData | null>(null);
+  const [setUpData, setSetUpData] = useState<LookupsAndCounts | null>(null);
   const [questionCount, setQuestionCount] = useState(10);
   const [selectedTopicId, setSelectedTopicId] = useState<number | null>(null);
   const [selectedLevels, setSelectedLevels] = useState<number[]>([]);
@@ -42,7 +27,7 @@ export default function ExamSetUp() {
 
     async function load() {
       try {
-        const data = await fetchSetUpData();
+        const data = await fetchLookupsAndCounts();
         if (cancelled) return;
         setSetUpData(data);
       } catch {
@@ -101,26 +86,23 @@ export default function ExamSetUp() {
     if (questionCount < 1) { setError("Question count must be at least 1"); return; }
 
     setLoading(true);
-    const res = await fetch("/api/exam", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        title,
-        questionCount,
-        levelIds: selectedLevels,
-        topicIds: [selectedTopicId],
-        // Type is no longer a choice; every exam draws from all types.
-        questionTypeIds: setUpData.lookups.questionTypes.map((qt) => qt.id),
-      }),
-    });
-    const data = await res.json();
-    setLoading(false);
-
-    if (!res.ok) {
-      setError(data.error ?? "Failed to create exam");
-      return;
+    try {
+      const created = await fetchJson<{ examId: number }>(
+        "/api/exam",
+        jsonBody("POST", {
+          title,
+          questionCount,
+          levelIds: selectedLevels,
+          topicIds: [selectedTopicId],
+          // Type is no longer a choice; every exam draws from all types.
+          questionTypeIds: setUpData.lookups.questionTypes.map((qt) => qt.id),
+        })
+      );
+      router.push(`/exam/${created.examId}`);
+    } catch (err) {
+      setError(errorMessage(err, "Failed to create exam"));
+      setLoading(false);
     }
-    router.push(`/exam/${data.examId}`);
   }
 
   // #region Tailwind utility consts

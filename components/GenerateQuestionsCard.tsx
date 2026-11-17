@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { Lookups } from "@/lib/dal/types";
 import { buildQuestionPrompt } from "@/lib/prompt-builder";
+import { errorMessage, fetchJson, jsonBody } from "@/lib/fetch-json";
 
 const MIN_QUESTION_COUNT = 1;
 const MAX_QUESTION_COUNT = 20;
@@ -69,20 +70,14 @@ export default function GenerateQuestionsCard({ lookups, onGenerated }: Props) {
     setGenerating(true);
     setError(null);
     try {
-      const res = await fetch("/api/generate-questions", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ prompt: promptText }),
-      });
-      const data = (await res.json()) as { imported?: number; error?: string };
-      if (res.ok) {
-        setSuccessCount(data.imported ?? 0);
-        onGenerated();
-      } else {
-        setError(data.error ?? "Generation failed");
-      }
-    } catch {
-      setError("Unexpected error — please try again");
+      const data = await fetchJson<{ imported: number }>(
+        "/api/generate-questions",
+        jsonBody("POST", { prompt: promptText })
+      );
+      setSuccessCount(data.imported);
+      onGenerated();
+    } catch (err) {
+      setError(errorMessage(err, "Unexpected error — please try again"));
     } finally {
       setGenerating(false);
     }

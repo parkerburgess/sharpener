@@ -1,31 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { Lookups, TopicQuestionCounts } from "@/lib/dal/types";
 import QuestionImportCard from "@/components/QuestionImportCard";
 import GenerateQuestionsCard from "@/components/GenerateQuestionsCard";
 import QuestionCountsTable from "@/components/QuestionCountsTable";
-
-type PageData = {
-  lookups: Lookups;
-  topicCounts: TopicQuestionCounts[];
-};
-
-async function fetchPageData(): Promise<PageData> {
-  const [lookupsRes, countsRes] = await Promise.all([
-    fetch("/api/lookups"),
-    fetch("/api/question-counts"),
-  ]);
-  if (!lookupsRes.ok || !countsRes.ok) {
-    throw new Error("Failed to load question data");
-  }
-  const lookups = (await lookupsRes.json()) as Lookups;
-  const topicCounts = (await countsRes.json()) as TopicQuestionCounts[];
-  return { lookups, topicCounts };
-}
+import { fetchLookupsAndCounts } from "@/lib/question-data";
+import type { LookupsAndCounts } from "@/lib/question-data";
 
 export default function QuestionManagement() {
-  const [pageData, setPageData] = useState<PageData | null>(null);
+  const [pageData, setPageData] = useState<LookupsAndCounts | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   /* Bumped after any change (import, generate) to reload lookups
      and counts, so every card and the table see the same fresh data. */
@@ -36,7 +19,7 @@ export default function QuestionManagement() {
 
     async function load() {
       try {
-        const data = await fetchPageData();
+        const data = await fetchLookupsAndCounts();
         if (cancelled) return;
         setPageData(data);
         setLoadError(null);

@@ -6,9 +6,11 @@ import type {
   BetaTextBlock,
 } from "@anthropic-ai/sdk/resources/beta/messages/messages";
 import { getAnthropicClient } from "@/lib/anthropic-client";
-import { dal } from "@/lib/dal";
+import { dal, ImportValidationError } from "@/lib/dal";
 import type { ImportQuestion, LookupItem, Lookups } from "@/lib/dal";
 import { badRequest, serverError, unprocessable } from "@/lib/api-response";
+import { parseImportQuestions } from "@/lib/import-validation";
+import { isRecord, readJsonBody } from "@/lib/request-parsing";
 
 const GENERATION_MODEL = "claude-sonnet-5-5";
 
@@ -20,14 +22,6 @@ const FALLBACK_BETA = "server-side-fallback-2026-07-01";
 // Room for 20 questions plus the model's thinking. Streaming (below) keeps a
 // budget this size from hitting the SDK's HTTP timeout.
 const MAX_OUTPUT_TOKENS = 32000;
-
-type GenerateQuestionsRequest = {
-  prompt: string;
-};
-
-type GeneratedQuestions = {
-  questions: ImportQuestion[];
-};
 
 function displayTexts(items: LookupItem[]): string[] {
   return items.map((item) => item.displayText);
@@ -126,14 +120,9 @@ function anthropicErrorResponse(err: APIError): NextResponse {
   return serverError("The AI service had a problem. Try again in a minute.");
 }
 
-async function readRequestBody(
-  request: Request
-): Promise<GenerateQuestionsRequest | null> {
-  try {
-    return (await request.json()) as GenerateQuestionsRequest;
-  } catch {
-    return null;
-  }
+function readPrompt(body: unknown): string | null {
+  if (!isRecord(body) || typeof body.prompt !== "string") return null;
+  return body.prompt.trim() || null;
 }
 
 async function generateQuestions(
@@ -156,8 +145,8 @@ async function generateQuestions(
 }
 
 export async function POST(request: Request) {
-  const body = await readRequestBody(request);
-  if (!body?.prompt?.trim()) {
+  const prompt = readPrompt(await readJsonBody(request));
+  if (!prompt) {
     return badRequest("prompt is required");
   }
 
@@ -170,7 +159,7 @@ export async function POST(request: Request) {
 
   let message: BetaMessage;
   try {
-    message = await generateQuestions(body.prompt, lookups);
+    message = await generateQuestions(prompt, lookups);
   } catch (err) {
     console.error("[generate-questions] Anthropic call failed", { err });
     if (err instanceof Anthropic.APIError) {
@@ -188,23 +177,28 @@ export async function POST(request: Request) {
 
   // The schema guarantees the shape, so a parse failure here would be an
   // API-side fault rather than something the model got wrong.
-  let generated: GeneratedQuestions;
+  let generated: unknown;
   try {
-    generated = JSON.parse(finalAnswerText(message)) as GeneratedQuestions;
+    generated = JSON.parse(finalAnswerText(message)) as unknown;
   } catch {
     return unprocessable("The AI returned unreadable output. Try again.");
   }
 
-  if (generated.questions.length === 0) {
-    return unprocessable("The AI returned no questions. Try again.");
-  }
-
+  // The schema can't limit option counts or require exactly one correct
+  // answer, so the same rules as a file import run here.
+  let questions: ImportQuestion[];
   try {
-    await dal.importQuestions(generated.questions);
+    questions = parseImportQuestions(generated);
+    await dal.importQuestions(questions);
   } catch (err) {
-    const reason = err instanceof Error ? err.message : "unknown error";
-    return serverError(`Questions were generated but could not be saved: ${reason}`);
+    if (err instanceof ImportValidationError) {
+      return unprocessable(
+        `The AI's questions didn't pass validation, so none were saved. ${err.message}`
+      );
+    }
+    console.error("[generate-questions] import failed", { err });
+    return serverError("Questions were generated but could not be saved. Try again.");
   }
 
-  return NextResponse.json({ imported: generated.questions.length });
+  return NextResponse.json({ imported: questions.length });
 }

@@ -1,16 +1,21 @@
 import { NextResponse } from "next/server";
 import { dal } from "@/lib/dal";
 import { getUserId } from "@parkerburgess/wandering-parker-server";
-import { serverError } from "@/lib/api-response";
+import { badRequest, notFound, serverError } from "@/lib/api-response";
+import { parsePositiveInt } from "@/lib/request-parsing";
 
 export async function GET(
   _request: Request,
   { params }: { params: Promise<{ examId: string }> }
 ) {
+  const examId = parsePositiveInt((await params).examId);
+  if (examId === null) return badRequest("Invalid exam id");
+
   try {
     const userId = await getUserId();
-    const { examId } = await params;
-    const questions = await dal.getExamQuestions(userId, Number(examId));
+    const questions = await dal.getExamQuestions(userId, examId);
+    // Every exam has at least one question, so none means it isn't this user's.
+    if (questions.length === 0) return notFound("Exam not found");
     return NextResponse.json(questions);
   } catch (err) {
     console.error("[API] GET exam questions failed", err);

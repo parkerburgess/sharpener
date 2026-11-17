@@ -246,9 +246,10 @@ async function insertResult(
     .input("questionId", sql.Int, questionId)
     .input("sortOrder", sql.Int, sortOrder)
     .input("answerOptionId", sql.Int, chosenOptionId)
+    .input("isSkipped", sql.Bit, plan === "skip")
     .query<{ ResultId: number }>(`
-      INSERT INTO [sharpener].Result (ExamId, QuestionId, SortOrder, AnswerOptionId)
-      VALUES (@examId, @questionId, @sortOrder, @answerOptionId);
+      INSERT INTO [sharpener].Result (ExamId, QuestionId, SortOrder, AnswerOptionId, IsSkipped)
+      VALUES (@examId, @questionId, @sortOrder, @answerOptionId, @isSkipped);
       SELECT CAST(SCOPE_IDENTITY() AS INT) AS ResultId;
     `);
   const resultId = resultInsert.recordset[0].ResultId;
