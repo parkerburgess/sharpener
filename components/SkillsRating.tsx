@@ -1,11 +1,15 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { TopicRating } from "@/lib/dal/types";
+import type { SkillRatingCardDto } from "@/dto";
 import SkillsRatingCard from "@/components/SkillsRatingCard";
 import { examFiltersQuery } from "@/lib/exam-filters";
 import type { ExamFilterSelection } from "@/lib/exam-filters";
 import { errorMessage, fetchJson, isAbortError } from "@/lib/fetch-json";
+
+function byTopicName(a: SkillRatingCardDto, b: SkillRatingCardDto): number {
+  return a.displayText.localeCompare(b.displayText);
+}
 
 type Props = {
   // The Exam Results filters, so the ratings cover the same exams.
@@ -14,7 +18,7 @@ type Props = {
 
 // Same pattern as ExamResults: the response is tagged with its query.
 type LoadedRatings =
-  | { query: string; ratings: TopicRating[]; error: null }
+  | { query: string; ratings: SkillRatingCardDto[]; error: null }
   | { query: string; ratings: null; error: string };
 
 export default function SkillsRating({ filters }: Props) {
@@ -26,7 +30,7 @@ export default function SkillsRating({ filters }: Props) {
 
     async function loadRatings() {
       try {
-        const ratings = await fetchJson<TopicRating[]>(`/api/skills?${query}`, {
+        const ratings = await fetchJson<SkillRatingCardDto[]>(`/api/skills?${query}`, {
           signal: controller.signal,
         });
         setLoaded({ query, ratings, error: null });
@@ -64,7 +68,7 @@ export default function SkillsRating({ filters }: Props) {
     if (current.ratings.length === 0) return <p className={statusTextCls}>{emptyMessage}</p>;
     return (
       <div className={cardsRowCls}>
-        {current.ratings.map((rating) => (
+        {[...current.ratings].sort(byTopicName).map((rating) => (
           <SkillsRatingCard key={rating.topicId} rating={rating} />
         ))}
       </div>

@@ -1,6 +1,6 @@
-import type { TopicRating } from "@/lib/dal/types";
+import type { SkillRatingCardDto } from "@/dto";
 
-export default function SkillsRatingCard({ rating }: { rating: TopicRating }) {
+export default function SkillsRatingCard({ rating }: { rating: SkillRatingCardDto }) {
   const pctColor =
     rating.averageScore >= 80 ? "text-success-600" :
     rating.averageScore >= 60 ? "text-warning-600" : "text-danger-600";

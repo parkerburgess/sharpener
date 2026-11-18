@@ -3,10 +3,12 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type {
-  Lookups,
-  LookupItem,
-  TopicQuestionCounts,
-} from "@/lib/dal/types";
+  CreateExamRequestDto,
+  CreateExamResponseDto,
+  LookupOptionDto,
+  LookupsDto,
+  TopicQuestionCountsDto,
+} from "@/dto";
 import { errorMessage, fetchJson, jsonBody } from "@/lib/fetch-json";
 import { fetchLookupsAndCounts } from "@/lib/question-data";
 import type { LookupsAndCounts } from "@/lib/question-data";
@@ -87,16 +89,17 @@ export default function ExamSetUp() {
 
     setLoading(true);
     try {
-      const created = await fetchJson<{ examId: number }>(
+      const request: CreateExamRequestDto = {
+        title,
+        questionCount,
+        levelIds: selectedLevels,
+        topicIds: [selectedTopicId],
+        // Type is no longer a choice; every exam draws from all types.
+        questionTypeIds: setUpData.lookups.questionTypes.map((qt) => qt.id),
+      };
+      const created = await fetchJson<CreateExamResponseDto>(
         "/api/exam",
-        jsonBody("POST", {
-          title,
-          questionCount,
-          levelIds: selectedLevels,
-          topicIds: [selectedTopicId],
-          // Type is no longer a choice; every exam draws from all types.
-          questionTypeIds: setUpData.lookups.questionTypes.map((qt) => qt.id),
-        })
+        jsonBody("POST", request)
       );
       router.push(`/exam/${created.examId}`);
     } catch (err) {
@@ -132,11 +135,11 @@ export default function ExamSetUp() {
 
   const { lookups, topicCounts } = setUpData;
 
-  const topicsWithQuestions: LookupItem[] = topicCounts
+  const topicsWithQuestions: LookupOptionDto[] = topicCounts
     .filter((t) => t.totalCount > 0)
     .map((t) => ({ id: t.topicId, displayText: t.displayText }));
 
-  const levelsForTopic: LookupItem[] = selectedTopicCounts
+  const levelsForTopic: LookupOptionDto[] = selectedTopicCounts
     ? lookups.levels.filter((l) => (selectedTopicCounts.countsByLevelId[l.id] ?? 0) > 0)
     : [];
 
@@ -210,7 +213,7 @@ export default function ExamSetUp() {
  * "no cap yet".
  */
 function getMaxQuestions(
-  topicCounts: TopicQuestionCounts | null,
+  topicCounts: TopicQuestionCountsDto | null,
   levelIds: number[],
 ): number | null {
   if (!topicCounts || !levelIds.length) return null;
@@ -220,7 +223,7 @@ function getMaxQuestions(
   );
 }
 
-function getLevelNames(lookups: Lookups, levelIds: number[]): string[] {
+function getLevelNames(lookups: LookupsDto, levelIds: number[]): string[] {
   return lookups.levels
     .filter((l) => levelIds.includes(l.id))
     .map((l) => l.displayText);
@@ -238,8 +241,8 @@ function abbreviateLevel(levelName: string): string {
 }
 
 function buildTitle(
-  lookups: Lookups,
-  topicCounts: TopicQuestionCounts | null,
+  lookups: LookupsDto,
+  topicCounts: TopicQuestionCountsDto | null,
   levelIds: number[],
 ): string {
   if (!topicCounts) return "";
@@ -256,8 +259,8 @@ function joinList(items: string[]): string {
 }
 
 function buildSummary(
-  lookups: Lookups,
-  topicCounts: TopicQuestionCounts | null,
+  lookups: LookupsDto,
+  topicCounts: TopicQuestionCountsDto | null,
   levelIds: number[],
 ): string | null {
   if (!topicCounts) return null;
@@ -282,7 +285,7 @@ function OptionDropdown({
 }: {
   label: string;
   mode: "radio" | "checkbox";
-  items: LookupItem[];
+  items: LookupOptionDto[];
   selected: number[];
   onSelect: (id: number) => void;
   disabled?: boolean;
@@ -368,7 +371,7 @@ function OptionDropdown({
 function buildDropdownSummary(
   label: string,
   mode: "radio" | "checkbox",
-  items: LookupItem[],
+  items: LookupOptionDto[],
   selected: number[],
 ): string {
   if (selected.length === 0) return label;

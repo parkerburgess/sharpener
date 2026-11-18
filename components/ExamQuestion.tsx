@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import type { AnswerResult, AnswerSubmission, ExamQuestionView } from "@/lib/dal/types";
+import type { AnswerRequestDto, AnswerResultDto, ExamQuestionCardDto } from "@/dto";
 import { errorMessage } from "@/lib/fetch-json";
 import {
   ExplanationBox,
@@ -12,13 +12,13 @@ import {
 import type { OptionState } from "@/components/QuestionParts";
 
 type Props = {
-  question: ExamQuestionView;
+  question: ExamQuestionCardDto;
   questionNumber: number;
   totalCount: number;
   isLast: boolean;
   // Both save to the server and throw on failure; the answer only shows
   // once the server has graded and stored it.
-  onAnswer: (resultId: number, answer: AnswerSubmission) => Promise<AnswerResult>;
+  onAnswer: (resultId: number, answer: AnswerRequestDto) => Promise<AnswerResultDto>;
   onSkip: (resultId: number) => Promise<void>;
   onNext: () => void;
 };
@@ -37,13 +37,13 @@ export default function ExamQuestion({
   onNext,
 }: Props) {
   const [selectedOptionId, setSelectedOptionId] = useState<number | null>(null);
-  const [result, setResult] = useState<AnswerResult | null>(null);
+  const [result, setResult] = useState<AnswerResultDto | null>(null);
   const [textInput, setTextInput] = useState("");
   const [awaitingSelfGrade, setAwaitingSelfGrade] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  async function submitAnswer(answer: AnswerSubmission) {
+  async function submitAnswer(answer: AnswerRequestDto) {
     setSaving(true);
     setError(null);
     try {

@@ -4,13 +4,13 @@ import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import ExamResultCard from "@/components/ExamResultCard";
-import type { ExamSummary } from "@/lib/dal/types";
+import type { ExamResultCardDto } from "@/dto";
 import { errorMessage, fetchJson, isAbortError } from "@/lib/fetch-json";
 
 type ResultsState =
   | { status: "loading" }
   | { status: "error"; message: string }
-  | { status: "ready"; exam: ExamSummary };
+  | { status: "ready"; exam: ExamResultCardDto };
 
 export default function ExamResultsPage() {
   const { examId } = useParams<{ examId: string }>();
@@ -21,7 +21,7 @@ export default function ExamResultsPage() {
 
     async function loadResults() {
       try {
-        const exam = await fetchJson<ExamSummary>(`/api/exams/${examId}`, {
+        const exam = await fetchJson<ExamResultCardDto>(`/api/exams/${examId}`, {
           signal: controller.signal,
         });
         setResultsState({ status: "ready", exam });

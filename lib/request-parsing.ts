@@ -4,6 +4,10 @@ import type { AnswerInput, CreateExamInput } from "@/lib/dal";
  * Helpers that turn untrusted request input (JSON bodies, route params) into
  * typed values. Each returns null when the input doesn't fit, and the route
  * answers with a 400.
+ *
+ * The bodies arrive in the request DTO shapes (CreateExamRequestDto,
+ * AnswerRequestDto, SkipRequestDto in @/dto); these map them to the DAL's
+ * input types.
  */
 
 export function isRecord(value: unknown): value is Record<string, unknown> {

@@ -1,4 +1,4 @@
-import type { DisplayOption } from "@/lib/dal/types";
+import type { AnswerOptionDto } from "@/dto";
 
 /*
  * Display pieces shared by ExamQuestion and ReviewQuestion, so both modes
@@ -21,7 +21,7 @@ export function OptionRow({
   disabled,
   onSelect,
 }: {
-  option: DisplayOption;
+  option: AnswerOptionDto;
   state: OptionState;
   disabled: boolean;
   onSelect?: (answerOptionId: number) => void;

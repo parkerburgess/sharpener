@@ -1,4 +1,4 @@
-import type { ExamQuestionView } from "@/lib/dal/types";
+import type { ReviewQuestionDto } from "@/dto";
 import { getQuestionOutcome } from "@/lib/question-outcome";
 import {
   ExplanationBox,
@@ -9,7 +9,7 @@ import {
 import type { OptionState } from "@/components/QuestionParts";
 
 type Props = {
-  question: ExamQuestionView;
+  question: ReviewQuestionDto;
   questionNumber: number;
   totalCount: number;
   onNext: () => void;

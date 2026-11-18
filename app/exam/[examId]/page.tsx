@@ -3,14 +3,14 @@
 import { useEffect, useState } from "react";
 import { useRouter, useParams } from "next/navigation";
 import ExamQuestion from "@/components/ExamQuestion";
-import type { AnswerResult, AnswerSubmission, ExamQuestionView } from "@/lib/dal/types";
+import type { AnswerRequestDto, AnswerResultDto, ExamQuestionDto, SkipRequestDto } from "@/dto";
 import { errorMessage, fetchJson, isAbortError, jsonBody } from "@/lib/fetch-json";
 import { isOpenQuestion } from "@/lib/question-outcome";
 
 type ExamState =
   | { status: "loading" }
   | { status: "error"; message: string }
-  | { status: "ready"; questions: ExamQuestionView[] };
+  | { status: "ready"; questions: ExamQuestionDto[] };
 
 export default function ExamPage() {
   const { examId } = useParams<{ examId: string }>();
@@ -25,7 +25,7 @@ export default function ExamPage() {
     // refresh never offers a finished question again.
     async function loadExam() {
       try {
-        const questions = await fetchJson<ExamQuestionView[]>(
+        const questions = await fetchJson<ExamQuestionDto[]>(
           `/api/exam/${examId}/questions`,
           { signal: controller.signal }
         );
@@ -51,9 +51,9 @@ export default function ExamPage() {
 
   async function handleAnswer(
     resultId: number,
-    answer: AnswerSubmission
-  ): Promise<AnswerResult> {
-    return await fetchJson<AnswerResult>(`/api/result/${resultId}`, jsonBody("PATCH", answer));
+    answer: AnswerRequestDto
+  ): Promise<AnswerResultDto> {
+    return await fetchJson<AnswerResultDto>(`/api/result/${resultId}`, jsonBody("PATCH", answer));
   }
 
   function advance(questionCount: number) {
@@ -92,7 +92,8 @@ export default function ExamPage() {
   const current = questions[currentIndex];
 
   async function handleSkip(resultId: number) {
-    await fetchJson(`/api/result/${resultId}`, jsonBody("PATCH", { kind: "skip" }));
+    const skipRequest: SkipRequestDto = { kind: "skip" };
+    await fetchJson(`/api/result/${resultId}`, jsonBody("PATCH", skipRequest));
     advance(questions.length);
   }
 

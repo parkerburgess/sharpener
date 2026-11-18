@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { ExamSummary, LookupItem, Lookups } from "@/lib/dal/types";
+import type { ExamResultCardDto, LookupOptionDto, LookupsDto } from "@/dto";
 import { examFiltersQuery } from "@/lib/exam-filters";
 import type { ExamFilterSelection } from "@/lib/exam-filters";
 import { errorMessage, fetchJson, isAbortError } from "@/lib/fetch-json";
@@ -15,6 +15,11 @@ const DATE_OPTIONS = [
   { label: "All time", value: "" },
 ];
 
+// dateTaken is ISO 8601 UTC, so string order is date order.
+function newestFirst(a: ExamResultCardDto, b: ExamResultCardDto): number {
+  return b.dateTaken.localeCompare(a.dateTaken);
+}
+
 type Props = {
   filters: ExamFilterSelection;
   onFiltersChange: (filters: ExamFilterSelection) => void;
@@ -26,11 +31,11 @@ type Props = {
  * Loading straight away without a separate flag to keep in sync.
  */
 type LoadedExams =
-  | { query: string; exams: ExamSummary[]; error: null }
+  | { query: string; exams: ExamResultCardDto[]; error: null }
   | { query: string; exams: null; error: string };
 
 export default function ExamResults({ filters, onFiltersChange }: Props) {
-  const [topics, setTopics] = useState<LookupItem[]>([]);
+  const [topics, setTopics] = useState<LookupOptionDto[]>([]);
   const [loaded, setLoaded] = useState<LoadedExams | null>(null);
   const query = examFiltersQuery(filters);
 
@@ -40,7 +45,7 @@ export default function ExamResults({ filters, onFiltersChange }: Props) {
     // The topic filter just has fewer choices if this fails.
     async function loadTopics() {
       try {
-        const lookups = await fetchJson<Lookups>("/api/lookups", { signal: controller.signal });
+        const lookups = await fetchJson<LookupsDto>("/api/lookups", { signal: controller.signal });
         setTopics(lookups.topics);
       } catch (err) {
         if (!isAbortError(err)) console.error("[ExamResults] topics failed to load", err);
@@ -58,7 +63,7 @@ export default function ExamResults({ filters, onFiltersChange }: Props) {
 
     async function loadExams() {
       try {
-        const exams = await fetchJson<ExamSummary[]>(`/api/exams?${query}`, {
+        const exams = await fetchJson<ExamResultCardDto[]>(`/api/exams?${query}`, {
           signal: controller.signal,
         });
         setLoaded({ query, exams, error: null });
@@ -119,7 +124,7 @@ export default function ExamResults({ filters, onFiltersChange }: Props) {
     }
     return (
       <div className={cardsGridCls}>
-        {current.exams.map((exam) => (
+        {[...current.exams].sort(newestFirst).map((exam) => (
           <ExamResultCard key={exam.examId} exam={exam} />
         ))}
       </div>

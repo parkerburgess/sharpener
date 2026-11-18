@@ -1,16 +1,21 @@
-import type { Lookups, TopicQuestionCounts } from "@/lib/dal/types";
+import type { LookupsDto, TopicQuestionCountsDto } from "@/dto";
 import { fetchJson } from "@/lib/fetch-json";
 
 export type LookupsAndCounts = {
-  lookups: Lookups;
-  topicCounts: TopicQuestionCounts[];
+  lookups: LookupsDto;
+  topicCounts: TopicQuestionCountsDto[];
 };
 
-// What Exam Set Up and Question Management both start from.
+function byDisplayText(a: TopicQuestionCountsDto, b: TopicQuestionCountsDto): number {
+  return a.displayText.localeCompare(b.displayText);
+}
+
+// What Exam Set Up and Question Management both start from. Topics come
+// back alphabetical.
 export async function fetchLookupsAndCounts(): Promise<LookupsAndCounts> {
   const [lookups, topicCounts] = await Promise.all([
-    fetchJson<Lookups>("/api/lookups"),
-    fetchJson<TopicQuestionCounts[]>("/api/question-counts"),
+    fetchJson<LookupsDto>("/api/lookups"),
+    fetchJson<TopicQuestionCountsDto[]>("/api/question-counts"),
   ]);
-  return { lookups, topicCounts };
+  return { lookups, topicCounts: [...topicCounts].sort(byDisplayText) };
 }

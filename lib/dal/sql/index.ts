@@ -459,7 +459,6 @@ async function loadExamSummaries(
       LEFT JOIN [sharpener].AnswerOption AO ON AO.AnswerOptionId = R.AnswerOptionId
       WHERE ${examWhereSql(criteria)}
       GROUP BY E.ExamId, E.Title, E.DateTaken
-      ORDER BY E.DateTaken DESC
     `);
   });
   if (summaryResult.recordset.length === 0) return [];
@@ -471,16 +470,13 @@ async function loadExamSummaries(
   ]);
 
   return summaryResult.recordset.map((row): ExamSummary => {
-    const total = row.TotalCount;
-    const correct = row.CorrectCount ?? 0;
     return {
       examId: row.ExamId,
       title: row.Title,
-      dateTaken: row.DateTaken.toISOString(),
+      dateTaken: row.DateTaken,
       topics: topicsByExam.get(row.ExamId) ?? [],
-      correctCount: correct,
-      totalCount: total,
-      percentage: total > 0 ? Math.round((correct / total) * 100) : 0,
+      correctCount: row.CorrectCount ?? 0,
+      totalCount: row.TotalCount,
       levelBreakdown: buildLevelBreakdown(levels, levelScoresByExam.get(row.ExamId) ?? []),
     };
   });
@@ -702,7 +698,6 @@ export const sqlDataAccess: IDataAccess = {
           level: row.Level,
           text: row.Text,
           explanation: row.Explanation,
-          isMultipleChoice: displayOptions.length > 0,
           displayOptions,
           answerOptionId: row.AnswerOptionId,
           textResponse: row.TextResponse,
@@ -826,14 +821,13 @@ export const sqlDataAccess: IDataAccess = {
             ${dateFilter}
             ${topicFilter}
           GROUP BY T.TopicId, T.DisplayText
-          ORDER BY T.DisplayText
         `);
       });
 
       return result.recordset.map((row): TopicRating => ({
         topicId: row.TopicId,
         displayText: row.DisplayText,
-        averageScore: Math.round(row.AverageScore),
+        averageScore: row.AverageScore,
         examCount: row.ExamCount,
       }));
     } catch (err) {
@@ -882,7 +876,6 @@ export const sqlDataAccess: IDataAccess = {
           FROM [sharpener].Topic T
           LEFT JOIN [sharpener].Question Q ON Q.TopicId = T.TopicId
           GROUP BY T.TopicId, T.DisplayText, Q.LevelId, Q.QuestionTypeId
-          ORDER BY T.DisplayText
         `)
       );
 
@@ -914,7 +907,6 @@ export const sqlDataAccess: IDataAccess = {
         }
       }
 
-      // Map preserves insertion order, so the ORDER BY carries through.
       return [...countsByTopicId.values()];
     } catch (err) {
       logUnexpected("getQuestionCountsByTopic", {}, err);

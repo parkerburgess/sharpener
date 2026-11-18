@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import type { Lookups } from "@/lib/dal/types";
+import type { LookupsDto } from "@/dto";
 import { buildQuestionPrompt } from "@/lib/prompt-builder";
 import { errorMessage, fetchJson, jsonBody } from "@/lib/fetch-json";
 
@@ -9,7 +9,7 @@ const MIN_QUESTION_COUNT = 1;
 const MAX_QUESTION_COUNT = 20;
 
 type Props = {
-  lookups: Lookups;
+  lookups: LookupsDto;
   onGenerated: () => void;
 };
 

@@ -3,6 +3,7 @@ import { dal, NoQuestionsMatchedError } from "@/lib/dal";
 import { getUserId } from "@parkerburgess/wandering-parker-server";
 import { badRequest, serverError } from "@/lib/api-response";
 import { parseCreateExamInput, readJsonBody } from "@/lib/request-parsing";
+import type { CreateExamResponseDto } from "@/dto";
 
 export async function POST(request: Request) {
   const input = parseCreateExamInput(await readJsonBody(request));
@@ -15,7 +16,7 @@ export async function POST(request: Request) {
   try {
     const userId = await getUserId();
     const examId = await dal.createExam(userId, input);
-    return NextResponse.json({ examId });
+    return NextResponse.json<CreateExamResponseDto>({ examId });
   } catch (err) {
     if (err instanceof NoQuestionsMatchedError) {
       return badRequest(err.message);

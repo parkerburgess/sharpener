@@ -3,6 +3,8 @@ import { dal } from "@/lib/dal";
 import { getUserId } from "@parkerburgess/wandering-parker-server";
 import { badRequest, notFound, serverError } from "@/lib/api-response";
 import { parsePositiveInt } from "@/lib/request-parsing";
+import { toExamResultCardDto } from "@/lib/hydrate/exams";
+import type { ExamResultCardDto } from "@/dto";
 
 export async function GET(
   _request: Request,
@@ -15,7 +17,7 @@ export async function GET(
     const userId = await getUserId();
     const exam = await dal.getExam(userId, examId);
     if (!exam) return notFound("Exam not found");
-    return NextResponse.json(exam);
+    return NextResponse.json<ExamResultCardDto>(toExamResultCardDto(exam));
   } catch (err) {
     console.error("[API] GET exam failed", err);
     return serverError("Failed to load the exam");

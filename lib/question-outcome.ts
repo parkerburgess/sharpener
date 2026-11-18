@@ -1,4 +1,9 @@
-import type { ExamQuestionView } from "@/lib/dal/types";
+import type { ReviewQuestionDto } from "@/dto";
+
+type AnsweredState = Pick<
+  ReviewQuestionDto,
+  "displayOptions" | "answerOptionId" | "textResponse" | "gradedResponse" | "isSkipped"
+>;
 
 /*
  * Where one exam question stands. "unanswered" is a question the exam never
@@ -7,7 +12,7 @@ import type { ExamQuestionView } from "@/lib/dal/types";
 export type QuestionOutcome = "correct" | "incorrect" | "skipped" | "unanswered";
 
 // Still waiting for an answer or a skip; the exam resumes at the first one.
-export function isOpenQuestion(question: ExamQuestionView): boolean {
+export function isOpenQuestion(question: AnsweredState): boolean {
   return (
     question.answerOptionId == null &&
     question.textResponse == null &&
@@ -15,7 +20,7 @@ export function isOpenQuestion(question: ExamQuestionView): boolean {
   );
 }
 
-export function getQuestionOutcome(question: ExamQuestionView): QuestionOutcome {
+export function getQuestionOutcome(question: AnsweredState): QuestionOutcome {
   if (question.isSkipped) return "skipped";
   if (question.textResponse != null) {
     return question.gradedResponse ? "correct" : "incorrect";

@@ -15,6 +15,8 @@ import {
   unprocessable,
 } from "@/lib/api-response";
 import { parseAnswerInput, parsePositiveInt, readJsonBody } from "@/lib/request-parsing";
+import { toAnswerResultDto } from "@/lib/hydrate/questions";
+import type { AnswerResultDto, SkipResultDto } from "@/dto";
 
 /*
  * Answers or skips one question. Body is one of:
@@ -48,8 +50,8 @@ export async function PATCH(
 async function applyAnswer(userId: string, resultId: number, answer: AnswerInput) {
   if (answer.kind === "skip") {
     await dal.skipQuestion(userId, resultId);
-    return NextResponse.json({ skipped: true });
+    return NextResponse.json<SkipResultDto>({ skipped: true });
   }
   const result = await dal.answerQuestion(userId, resultId, answer);
-  return NextResponse.json(result);
+  return NextResponse.json<AnswerResultDto>(toAnswerResultDto(result));
 }

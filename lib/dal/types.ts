@@ -32,7 +32,7 @@ export type ExamQuestionView = {
   level: string;
   text: string;
   explanation: string;
-  isMultipleChoice: boolean;
+  // Empty for short-answer questions.
   displayOptions: DisplayOption[];
   answerOptionId: number | null;
   textResponse: string | null;
@@ -65,11 +65,10 @@ export type LevelBreakdown = {
 export type ExamSummary = {
   examId: number;
   title: string;
-  dateTaken: string;
+  dateTaken: Date;
   topics: string[];
   correctCount: number;
   totalCount: number;
-  percentage: number;
   // One entry per level in the lookup table, in LevelId order. Levels the
   // exam didn't cover have total 0.
   levelBreakdown: LevelBreakdown[];
@@ -85,7 +84,7 @@ export type ExamFilters = {
 export type TopicRating = {
   topicId: number;
   displayText: string;
-  averageScore: number;
+  averageScore: number; // 0-100, unrounded
   examCount: number;
 };
 
@@ -113,6 +112,9 @@ export type TopicQuestionCounts = {
   countsByQuestionTypeId: Record<number, number>;
 };
 
+// The DAL only reads/writes the data source and casts rows to domain types.
+// Display ordering and display math belong to the consumer. Ordering that
+// is part of the data (an exam's question and option order) stays here.
 export interface IDataAccess {
   getLookups(): Promise<Lookups>;
   createExam(userId: string, input: CreateExamInput): Promise<number>;

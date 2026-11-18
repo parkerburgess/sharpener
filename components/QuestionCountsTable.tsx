@@ -1,9 +1,9 @@
-import type { LookupItem, TopicQuestionCounts } from "@/lib/dal/types";
+import type { LookupOptionDto, TopicQuestionCountsDto } from "@/dto";
 
 type Props = {
-  levels: LookupItem[];
-  questionTypes: LookupItem[];
-  topicCounts: TopicQuestionCounts[];
+  levels: LookupOptionDto[];
+  questionTypes: LookupOptionDto[];
+  topicCounts: TopicQuestionCountsDto[];
 };
 
 /*

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import type { ExamSummary } from "@/lib/dal/types";
+import type { ExamResultCardDto } from "@/dto";
 
 const DATE_FORMAT = new Intl.DateTimeFormat("en-US", {
   month: "short",
@@ -10,7 +10,7 @@ const DATE_FORMAT = new Intl.DateTimeFormat("en-US", {
   year: "numeric",
 });
 
-export default function ExamResultCard({ exam }: { exam: ExamSummary }) {
+export default function ExamResultCard({ exam }: { exam: ExamResultCardDto }) {
   const router = useRouter();
   const titleRef = useRef<HTMLParagraphElement>(null);
   const [titleTruncated, setTitleTruncated] = useState(false);

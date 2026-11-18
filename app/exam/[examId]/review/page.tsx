@@ -4,17 +4,17 @@ import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import ReviewQuestion from "@/components/ReviewQuestion";
-import type { ExamQuestionView, ExamSummary } from "@/lib/dal/types";
+import type { ExamQuestionDto, ExamResultCardDto } from "@/dto";
 import { errorMessage, fetchJson, isAbortError } from "@/lib/fetch-json";
 import { getQuestionOutcome } from "@/lib/question-outcome";
 
 type ReviewState =
   | { status: "loading" }
   | { status: "error"; message: string }
-  | { status: "ready"; questions: ExamQuestionView[]; title: string };
+  | { status: "ready"; questions: ExamQuestionDto[]; title: string };
 
 // Skipped and never-reached questions count as missed, same as wrong ones.
-function isMissed(question: ExamQuestionView): boolean {
+function isMissed(question: ExamQuestionDto): boolean {
   return getQuestionOutcome(question) !== "correct";
 }
 
@@ -32,10 +32,10 @@ export default function ReviewPage() {
     async function loadReview() {
       try {
         const [questions, exam] = await Promise.all([
-          fetchJson<ExamQuestionView[]>(`/api/exam/${examId}/questions`, {
+          fetchJson<ExamQuestionDto[]>(`/api/exam/${examId}/questions`, {
             signal: controller.signal,
           }),
-          fetchJson<ExamSummary>(`/api/exams/${examId}`, { signal: controller.signal }),
+          fetchJson<ExamResultCardDto>(`/api/exams/${examId}`, { signal: controller.signal }),
         ]);
         setReviewState({ status: "ready", questions, title: exam.title });
       } catch (err) {
